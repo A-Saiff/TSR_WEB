@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>🚦 Traffic Sign Recognition</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='style.css') }}"
+    />
+  </head>
+  <body>
+    <div class="app-container">
+      <header>
+        <h1>🚘 Intelligent Traffic Sign Recognition</h1>
+        <p>Powered by Deep Learning (ResNet50)</p>
+      </header>
+
+      <div class="mode-selector">
+        <button id="uploadMode" class="mode-btn active">📸 Upload Image</button>
+        <button id="liveMode" class="mode-btn">🎥 Live Camera</button>
+      </div>
+
+      <div class="card" id="uploadSection">
+        <label for="fileUpload" class="upload-label">
+          <span>Click to Upload an Image</span>
+          <input type="file" id="fileUpload" accept="image/*" hidden />
+        </label>
+        <div id="uploadPreview">
+          <img id="uploadedImage" alt="" />
+        </div>
+        <p id="prediction" class="result-text"></p>
+      </div>
+
+      <div class="card" id="liveSection" style="display: none">
+        <div class="video-wrapper">
+          <img id="videoFeed" alt="Live Feed" />
+        </div>
+        <p class="hint">
+          Move your camera towards traffic signs to see real-time predictions!
+        </p>
+      </div>
+
+      <footer>
+        <p>
+          Created by <strong>Saif & Anuj</strong> | Powered by PyTorch & Flask
+        </p>
+      </footer>
+    </div>
+
+    <script>
+      const uploadMode = document.getElementById("uploadMode");
+      const liveMode = document.getElementById("liveMode");
+      const uploadSection = document.getElementById("uploadSection");
+      const liveSection = document.getElementById("liveSection");
+      const upload = document.getElementById("fileUpload");
+      const pred = document.getElementById("prediction");
+      const imgPreview = document.getElementById("uploadedImage");
+      const preview = document.getElementById("uploadPreview");
+
+      let cameraStarted = false;
+
+      uploadMode.addEventListener("click", () => {
+        uploadMode.classList.add("active");
+        liveMode.classList.remove("active");
+        uploadSection.style.display = "block";
+        liveSection.style.display = "none";
+        pred.innerText = "";
+        imgPreview.src = "";
+
+        preview.style.display = "none";
+
+        // Hide the prediction capsule completely
+        pred.innerText = "";
+        pred.style.display = "none"; // hide the element
+        pred.className = "result-text"; // reset classes
+
+        if (cameraStarted) {
+          fetch("/stop_camera", { method: "POST" }).then(() => {
+            document.getElementById("videoFeed").src = "";
+            cameraStarted = false;
+          });
+        }
+      });
+
+      liveMode.addEventListener("click", () => {
+        liveMode.classList.add("active");
+        uploadMode.classList.remove("active");
+        uploadSection.style.display = "none";
+        liveSection.style.display = "block";
+
+        if (!cameraStarted) {
+          document.getElementById("videoFeed").src =
+            "{{ url_for('video_feed') }}";
+          cameraStarted = true;
+        }
+      });
+
+      upload.addEventListener("change", () => {
+        const file = upload.files[0];
+        const formData = new FormData();
+        formData.append("file", file);
+        preview.style.display = "flex";
+        pred.innerText = "⏳ Analyzing sign...";
+
+        // Show the image preview
+        imgPreview.src = URL.createObjectURL(file);
+        imgPreview.style.display = "block";
+
+        // Show prediction capsule
+        pred.style.display = "inline-block"; // show it
+        pred.className = "result-text";
+
+        fetch("/predict", { method: "POST", body: formData })
+          .then((res) => res.json())
+          .then((data) => {
+            if (data.error) {
+              pred.innerText = data.error;
+              pred.className = "result-text low";
+            } else {
+              const confidence = data.confidence;
+              let cls = "low"; // default low
+
+              if (confidence >= 60 && confidence < 85) cls = "medium";
+              else if (confidence >= 85) cls = "high";
+
+              pred.innerText = `${data.label} (${confidence}%)`;
+              pred.className = "result-text " + cls;
+            }
+          })
+          .catch(() => {
+            pred.innerText = "❌ Something went wrong.";
+            pred.className = "result-text low";
+          });
+      });
+    </script>
+  </body>
+</html>
